@@ -1,0 +1,223 @@
+# Umsetzungsplan zur Chat-Oberfläche
+
+**Zur Umsetzung freigegeben · 17.12.2026 · Ausgangspunkt `0a17b1b`**
+
+Grundlage ist der Auftrag «Chat-Oberfläche» vom 11.12.2026, Abschnitte 01 bis 05.
+Der Plan entstand mit KI-Unterstützung. Die zitierten Aufträge gelten für
+die Umsetzung. Die Prüfnotizen werden nach dem jeweiligen Test ergänzt.
+
+## Vor dem ersten Schritt
+
+1. Der Lernende schreibt `docs/spec-chat-oberflaeche.md` mit eigenen Skizzen.
+   Die KI liest gegen. Technik, Umfang des Verlaufs, Verhalten und Extras mit
+   dem Plan abgleichen und die Aufträge im endgültigen Wortlaut festlegen.
+2. Spezifikation und Plan freigeben, auf `main` im bisherigen Fork committen
+   und nach Zustimmung pushen. Den Plan-Commit auf GitHub überprüfen und seine
+   Kennung in der ersten Prüfnotiz festhalten. Erst dann mit Schritt 1 beginnen.
+3. Für jeden Schritt den zitierten Auftrag verwenden. Der Lernende liest die
+   Änderungen und prüft sichtbares Verhalten im Browser. Vor dem Commit
+   beantwortet er zwei bis drei Fragen zum Schritt. Unter «Geprüft und korrigiert»
+   stehen die tatsächlichen Ergebnisse, Antwortstichworte und Korrekturen.
+4. Pro Schritt ein deutscher Commit einschliesslich Prüfnotiz. KI-Beiträge wie
+   bisher mit `Co-Authored-By: Codex <codex@localhost>` kennzeichnen.
+   Bei einer Umplanung den bisherigen Text erhalten und vor der Umsetzung
+   einen eigenen Eintrag mit Änderungsgrund, neuem Auftrag und Test committen.
+
+## 1. Gateway und Startseite · S1
+
+**Ziel und Reihenfolge.** Alle weiteren Browserprüfungen brauchen denselben
+Zugang wie die spätere Abnahme. Eine statische Startseite genügt für diesen Schritt.
+
+**Auftrag an die KI**
+
+> Liefere die Startseite aus web-ui/ mit Nginx in gateway/ aus. Ergänze Docker
+> Compose um gateway als einzigen Dienst mit veröffentlichtem Port 8080 auf
+> localhost. Leite /api/messages und /api/stream mit ihren Parametern an
+> chat-service:8080 ohne das Präfix /api weiter. Erhalte Last-Event-ID,
+> deaktiviere die Antwortpufferung für SSE und setze den Lese-Timeout über das
+> Heartbeat-Intervall von 15 Sekunden. Die Startseite muss auch bei gestopptem
+> chat-service erreichbar bleiben. Der Gateway soll nach einem Neustart oder
+> einer Neuerstellung des Chat-Service wieder Anfragen weiterleiten.
+> Aktualisiere die Startprüfung für den Gateway.
+
+**Test.** Mit `.env.example` als Vorlage und `docker compose up -d --build`
+starten. In Compose und an den laufenden Containern genau fünf reguläre Dienste
+und nur den Gateway-Port 8080 prüfen. Die bisherige Prüfung in
+`chat-service/src/test/acceptance/verify-live.ps1` erwartet vier Dienste ohne
+Host-Port. Die neue Prüfung muss jeden zusätzlichen Port weiterhin ablehnen.
+In Chrome die Seite öffnen, einen Stream über das Gateway offen halten und nach
+mindestens einem Heartbeat per POST senden. Dieselbe ID muss in der 202-Antwort
+und innerhalb von zwei Sekunden im Stream stehen. Nach einem Neustart und
+nach einer Neuerstellung des Chat-Service nochmals prüfen.
+
+**Geprüft und korrigiert** — offen, einschliesslich Nachweis des Plan-Pushs.
+
+## 2. Verlauf eines Raums · S2, S4
+
+**Ziel und Reihenfolge.** Beim ersten Besuch kennt der Browser keine letzte ID.
+Der bisherige Stream liefert dann nur neue Nachrichten. Vor der Arbeit an der
+Ansicht prüfen wir den benötigten Lesepfad unabhängig vom Browser.
+
+**Auftrag an die KI**
+
+> Ergänze im chat-service GET /messages mit roomId für den vollständigen
+> Raumverlauf der Schulumgebung. Verwende MessageHistoryRepository und einen
+> Snapshot des RecentMessageBuffer vor der SQL-Abfrage. Filtere beide Quellen
+> nach Raum, führe gleiche Nachrichten-IDs zusammen und sortiere nach sentAt und
+> bei Gleichstand nach ID. Verwende das bestehende ChatMessage-Format.
+> Ergänze Integrationstests und erhalte die bestehenden POST- und SSE-Verträge.
+
+**Test.** Über `GET /api/messages?roomId=…` einen leeren Raum (200 und leere
+Liste), zwei Räume, gleiche Zeitstempel, gleiche Texte mit verschiedenen IDs,
+eine reine RAM-Nachricht und eine Überschneidung von RAM und SQL prüfen.
+Fehlende oder ungültige Raum-ID ergibt 400, ausgefallene Datenbank 503.
+Bestehende Replay-Tests ausführen. Den Speicheraufwand des vollständigen
+Verlaufs für grosse Räume in der Dokumentation einordnen.
+
+**Geprüft und korrigiert** — offen.
+
+## 3. Einstieg und sichere Anzeige · S2, S6
+
+**Ziel und Reihenfolge.** Die erste Ansicht lässt sich mit bekannten Daten
+prüfen, bevor asynchrone Live-Ereignisse hinzukommen.
+
+**Auftrag an die KI**
+
+> Baue mit HTML, CSS und JavaScript die Namenseingabe, zwei feste Räume und
+> die Verlaufsansicht nach den Skizzen. Erzeuge pro Fenster eine Absender-ID,
+> die beim Raumwechsel erhalten bleibt. Zeige Absender und Uhrzeit sowie
+> eigene und fremde Beiträge klar unterscheidbar an. Setze Namen und
+> Nachrichten als Text ein. Berücksichtige leere Räume, Ladefehler und
+> schmale Fenster. Richte Playwright als separaten Docker-Testdienst ein
+> und teste die Darstellung fremder Inhalte.
+
+**Test.** Zwei schmale Fenster mit gleichem Namen und verschiedenen IDs öffnen.
+Reihenfolge, Zuordnung und Zeiten kontrollieren. Einen fremden Beitrag mit
+`<img src=x onerror=alert(1)>` über den echten Nachrichtenweg anzeigen.
+Der Browser-Test prüft den genauen Text, das Fehlen eines Bildknotens im Beitrag
+und das Ausbleiben eines Dialogs. Auch einen Namen mit HTML-Zeichen und einen
+Text aus 2000 Zeichen ohne Leerzeichen prüfen. Kein horizontales Überlaufen.
+
+**Geprüft und korrigiert** — offen.
+
+## 4. Live-Empfang und Raumwechsel · S3, S4
+
+**Ziel und Reihenfolge.** Ein gemeinsamer Empfangsweg für eigene und fremde
+Nachrichten verhindert, dass der spätere Sendevorgang eine zweite Anzeige erzeugt.
+
+**Auftrag an die KI**
+
+> Öffne beim Betreten eines Raums einen EventSource-Stream. Starte den
+> Verlaufsabruf beim open-Ereignis der Verbindung. Führe Verlauf und
+> zwischenzeitlich empfangene Nachrichten über ihre IDs zusammen.
+> Schliesse beim Raumwechsel den alten Stream, brich alte Abrufe ab und
+> ignoriere verspätete Ergebnisse früherer Verbindungen. Ergänze Browsertests.
+
+**Test.** Eine Verlaufsantwort gezielt verzögern, währenddessen zwei Beiträge
+einspeisen und eine ID in beiden Quellen liefern. Beide Beiträge erscheinen genau
+einmal. A–B–A schnell wechseln und die erste A-Antwort zuletzt freigeben.
+Nur die aktuelle Verbindung darf die Ansicht ändern. In B keine Beiträge aus A
+anzeigen. Nach dem Wechsel nach A Verlauf und nächste Live-Nachricht prüfen.
+
+**Geprüft und korrigiert** — offen.
+
+## 5. Senden und Entwurf · S3, S6, S7
+
+**Ziel und Reihenfolge.** Jetzt können zwei Fenster den ganzen Weg vom Absenden
+bis zur Anzeige prüfen. Die Rückmeldung zum POST hat eine eigene Aufgabe.
+
+**Auftrag an die KI**
+
+> Sende über POST /api/messages. Verhindere leere Beiträge und mehrfache
+> Auslösung während derselben Anfrage. Verwende HTTP 202 als Bestätigung
+> der Annahme. Zeige den Beitrag über den Empfangsweg aus Schritt 4 an.
+> Erhalte bei Fehlern den Entwurf, zeige eine deutsche Meldung und ermögliche
+> manuelles erneutes Senden. Schütze neue Eingaben und den Entwurf eines
+> anderen Raums vor verspäteten Antworten. Ergänze Browsertests.
+
+**Test.** Zwei Namen im selben Raum senden je drei markierte Nachrichten.
+Beide Fenster zeigen alle sechs IDs genau einmal, beim Gegenüber spätestens
+nach zwei Sekunden. Leere Eingaben und reine Leerzeichen lösen keinen POST aus.
+Bei `docker compose stop chat-service` muss ein Sendeversuch möglich sein.
+Fehlermeldung und unveränderten Text prüfen. Nach `docker compose start chat-service`
+denselben Entwurf einmal senden. Auch eine langsame POST-Antwort prüfen.
+
+**Geprüft und korrigiert** — offen.
+
+## 6. Wiederverbindung · S5
+
+**Ziel und Reihenfolge.** Erst mit zwei schreibenden Fenstern lässt sich der
+Ausfall unter denselben Bedingungen wie bei der Abnahme prüfen.
+
+**Auftrag an die KI**
+
+> Zeige Verbindungsverlust und Rückkehr sichtbar an. Lass EventSource bei
+> CONNECTING selbst wiederverbinden. Ersetze eine endgültig geschlossene
+> Verbindung mit Wartezeit und höchstens einem aktiven Wiederholungsversuch.
+> Gleiche nach jedem open den Verlauf mit den sichtbaren und den eintreffenden
+> Nachrichten ab. Erhalte den bisherigen Verlauf bei Ladefehlern und ermögliche
+> einen erneuten Abgleich. Beende alte Versuche beim Raumwechsel. Teste die
+> Wiederverbindung ohne Duplikate im Browser.
+
+**Test.** Automatisiert den Stream nach einer bekannten ID unterbrechen.
+Eine verpasste Nachricht in Verlauf und erneutem Stream liefern. Im Browser
+die bisherige, die verpasste und die nächste Live-Nachricht jeweils genau
+einmal prüfen. Ohne vorherige Event-ID wiederholen. Auch eine fehlerhafte
+Proxy-Antwort und Raumwechsel während der Wartezeit prüfen. Zusätzlich
+`docker compose restart chat-service` ausführen und im zweiten Fenster so früh
+wie möglich zwei Nachrichten senden. Statuswechsel, Vollständigkeit und
+automatische Rückkehr ohne Neuladen in beiden Fenstern kontrollieren.
+
+**Geprüft und korrigiert** — offen.
+
+## 7. Testlauf und README · S1–S8
+
+**Ziel und Reihenfolge.** Alle Funktionen sind jetzt über den regulären
+Einstieg prüfbar. Die Anleitung wird die Grundlage für den frischen Klon.
+
+**Auftrag an die KI**
+
+> Ergänze die fehlenden Browserprüfungen und fasse alle UI-Tests in einem
+> Docker-Befehl zusammen. Aktualisiere im README die Tabelle Stand, Start,
+> Bedienung, Testbefehl und manuelle Prüfung mit drei Fenstern. Prüfe
+> .env.example, Git-Ausschlüsse und die Lesbarkeit nach CLAUDE.md.
+
+**Test.** Nach dem normalen Start soll `docker compose run --rm --build ui-tests`
+alle Browser-Tests einschliesslich S5 und S6 zusammen ausführen. Der Testdienst
+läuft nur auf Anforderung und erreicht den Gateway intern. Zusätzlich
+`mvn clean test` und die betroffenen Live-Prüfungen in einer isolierten
+Umgebung ausführen. Deutsche Zweckkommentare über jeder Komponente und
+Funktion, sprechende englische Namen und einfache Aufrufe kontrollieren.
+Mit `git ls-files` prüfen, dass weder Zugangsdaten noch lokale Testdaten,
+`node_modules`, `.grill/` oder `tempContext/` versioniert sind. Die Texte der
+Abgabe auf Deutsch und die Codebezeichner und Logmeldungen auf Englisch prüfen.
+
+**Geprüft und korrigiert** — offen.
+
+## 8. Abnahme aus einem frischen Klon · S1–S8
+
+**Ziel und Reihenfolge.** Ein leerer Arbeitsordner deckt Abhängigkeiten von
+lokalen Dateien auf und prüft die Anleitung aus Sicht des Dozenten.
+
+**Auftrag an die KI**
+
+> Prüfe den freigegebenen Stand aus einem frischen Klon anhand des README.
+> Gehe mit mir S1 bis S8 im aktuellen Chrome durch. Halte Messwerte,
+> Abweichungen und meine tatsächliche Kontrolle in der Prüfnotiz fest.
+
+**Test.** Nur Docker für den Start voraussetzen. S1 mit genau einem Port,
+S2 mit vorhandenem Verlauf, S3 mit sechs Beiträgen und gemessener Laufzeit,
+S4 mit drittem Fenster, S5 mit Neustart, S6 mit allen drei Eingaben, S7 mit
+Stopp und Start sowie S8 anhand des Quelltexts und README einzeln beurteilen.
+Bei Abweichungen einen begründeten Korrekturschritt ergänzen und wiederholen.
+Abschliessend den Unterschied zum geprüften Commit kontrollieren.
+Die Sprach- und Dateiprüfung am Stand des vorgesehenen Tags wiederholen.
+
+**Geprüft und korrigiert** — offen.
+
+## Abgabe
+
+Nach Freigabe `main` und den Tag `bewertung-3` im bisherigen Fork veröffentlichen.
+Auf GitHub den identischen geprüften Commit an beiden Stellen vor Freitag,
+18.12.2026, 23:59 Uhr Schweizer Zeit verifizieren. Die bisherigen Tags erhalten.
+Das Code-Review mit grill-me bezieht sich auf den Stand von `bewertung-3`.
