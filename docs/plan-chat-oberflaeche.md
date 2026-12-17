@@ -90,7 +90,21 @@ Fehlende oder ungültige Raum-ID ergibt 400, ausgefallene Datenbank 503.
 Bestehende Replay-Tests ausführen. Den Speicheraufwand des vollständigen
 Verlaufs für grosse Räume in der Dokumentation einordnen.
 
-**Geprüft und korrigiert** — offen.
+**Geprüft und korrigiert**
+
+- Drei HTTP-Integrationstests für den Raumverlauf bestanden. Geprüft wurden
+  der leere Raum, die Raumtrennung, die stabile Reihenfolge, die Zusammenführung
+  von SQL und RAM, die Parameterprüfung und der DB-Ausfall.
+- Über den Gateway erschienen zwei Nachrichten in der erwarteten Reihenfolge.
+  Eine ungültige Raum-ID ergab 400. Bei gestoppter Testdatenbank ergab der
+  Verlaufsabruf 503. Die Datenbank wurde anschliessend wieder gestartet.
+- Die zwölf bisherigen Replay-Tests bestanden. Der Stiltest beanstandete einen
+  verschachtelten Aufruf in der neuen Methode. Nach der Korrektur bestanden
+  die beiden Stiltests und die drei Verlaufstests zusammen.
+- Der Lernende erklärte, dass Datenbank und RAM zusammengeführt und gleiche
+  IDs aussortiert werden. Die Kopie des RAM-Puffers bewahrt Nachrichten für
+  den aktuellen Verlaufsabruf, falls sie während der SQL-Abfrage aus dem Puffer
+  verschwinden und für diese Abfrage noch nicht in der Datenbank sichtbar sind.
 
 ## 3. Einstieg und sichere Anzeige · S2, S6
 

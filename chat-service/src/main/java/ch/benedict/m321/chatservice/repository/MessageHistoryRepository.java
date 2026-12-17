@@ -20,6 +20,7 @@ public class MessageHistoryRepository {
 
     private static final String COLUMNS = "id, room_id, sender_id, sender_name, content, sent_at";
     private static final String FIND = "SELECT " + COLUMNS + " FROM message WHERE id = ?";
+    private static final String ROOM = "SELECT " + COLUMNS + " FROM message WHERE room_id = ?";
     private static final String AFTER = "SELECT " + COLUMNS + """
              FROM message
              WHERE room_id = ? AND (sent_at > ? OR (sent_at = ? AND id > ?))
@@ -32,6 +33,11 @@ public class MessageHistoryRepository {
             """;
 
     private final JdbcTemplate jdbcTemplate;
+
+    /** Der Browser lädt gespeicherte Nachrichten ausschliesslich für seinen gewählten Raum. */
+    public List<ChatMessage> listByRoom(UUID roomId) {
+        return jdbcTemplate.query(ROOM, this::readMessage, roomId);
+    }
 
     /** Fixiert die Repeatable-Read-Sicht, bevor eine Tabellenabfrage auf eine Sperre warten muss. */
     public void beginSnapshot() {

@@ -1,26 +1,40 @@
 package ch.benedict.m321.chatservice.controller;
 
 import ch.benedict.m321.chatservice.dto.AcceptedResponse;
+import ch.benedict.m321.chatservice.dto.ChatMessage;
 import ch.benedict.m321.chatservice.dto.SendMessageRequest;
+import ch.benedict.m321.chatservice.service.RoomHistoryService;
 import ch.benedict.m321.chatservice.service.MessageService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.UUID;
+
 /**
- * Die interne REST-Schnittstelle des chat-service.
+ * Bietet Annahme und Verlauf unter derselben Nachrichtenadresse an.
  *
- * Erreichbar ist sie nur aus dem Docker-Netz. Gateway und Tokenprüfung
- * gehören zum späteren Gesamtprojekt, nicht zu dieser Bewertung.
+ * Der Gateway leitet die Aufrufe aus dem Browser über das Docker-Netz weiter.
  */
 @RestController
 @RequiredArgsConstructor
 public class MessageController {
 
     private final MessageService messageService;
+    private final RoomHistoryService roomHistoryService;
+
+    /** Der erste Eintritt in einen Raum braucht Verlauf, bevor der Browser eine Ereignis-ID kennt. */
+    @GetMapping("/messages")
+    public List<ChatMessage> history(@RequestParam String roomId) {
+        UUID room = RequestUuid.parse(roomId);
+        return roomHistoryService.load(room);
+    }
 
     /**
      * Nimmt eine Nachricht entgegen.
