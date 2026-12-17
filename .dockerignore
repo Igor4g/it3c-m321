@@ -6,6 +6,8 @@ tempContext/
 .vscode/
 .codex/
 .agents/
+.grill/
+docs/grill-protokoll-*.md
 .playwright-mcp/
 **/target/
 **/build/

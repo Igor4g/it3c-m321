@@ -50,7 +50,23 @@ mindestens einem Heartbeat per POST senden. Dieselbe ID muss in der 202-Antwort
 und innerhalb von zwei Sekunden im Stream stehen. Nach einem Neustart und
 nach einer Neuerstellung des Chat-Service nochmals prüfen.
 
-**Geprüft und korrigiert** — offen, einschliesslich Nachweis des Plan-Pushs.
+**Geprüft und korrigiert**
+
+- Plan vor der Umsetzung veröffentlicht. `origin/main` zeigte auf `a05b854`.
+- Im isolierten Compose-Projekt liefen fünf Dienste. Die Startprüfung ergab
+  genau eine Portfreigabe, `127.0.0.1:8080` am Gateway. Chrome zeigte die Startseite.
+- POST ergab 202 und der Stream lieferte dieselbe ID nach einem Heartbeat in
+  282 ms. Die Nachlieferung mit `Last-Event-ID` war erfolgreich.
+- Der erste API-Test zeigte einen HTTP-400-Fehler durch den Unterstrich im
+  internen Nginx-Namen. Nach der Korrektur blieb die Startseite bei gestopptem
+  Chat-Service erreichbar. Die Live-Prüfung bestand nach dem Start (165 ms)
+  und nach der Neuerstellung des Chat-Service (159 ms).
+- Aus dem bisherigen Spezifikationsentwurf des Lernenden: Der Browser nutzt
+  `localhost:8080`; Nginx leitet API-Anfragen an den internen `chat-service` weiter.
+- Der Lernende erklärte, dass `proxy_buffering off` die Antwortpufferung
+  abschaltet und Nginx neue SSE-Ereignisse sofort an den Browser weiterleitet.
+  Präzisiert wurde der Begriff Pufferung. Eine eigene Browserprüfung des
+  Lernenden wurde noch nicht bestätigt.
 
 ## 2. Verlauf eines Raums · S2, S4
 

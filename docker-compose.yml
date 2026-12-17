@@ -1,5 +1,15 @@
-# Bewertung 1: Nachrichten annehmen, über RabbitMQ verteilen und in PostgreSQL speichern.
+# Chat-Anwendung mit internem Nachrichtenweg und einem Gateway für den Browser.
 services:
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports:
+      # Der Browser erreicht nur den Gateway und nur auf diesem Rechner.
+      - "127.0.0.1:8080:8080"
+    networks:
+      - chat-net
 
   rabbitmq:
     image: rabbitmq:3.13-management
@@ -81,8 +91,6 @@ services:
     networks:
       - chat-net
 
-# KEIN ports:-Eintrag in dieser Datei. Der einzige offene Port des
-# Gesamtsystems gehört später dem web-gateway.
 networks:
   chat-net:
     name: chat-net

@@ -227,8 +227,17 @@ function Test-ComposeStart {
     $raw = Invoke-Docker @('compose', 'config', '--format', 'json')
     $configuration = $raw | ConvertFrom-Json
     foreach ($service in $configuration.services.PSObject.Properties) {
-        Assert-True (-not $service.Value.ports) "Published host port on $($service.Name)"
+        if ($service.Name -eq 'gateway') {
+            $ports = @($service.Value.ports)
+            Assert-True ($ports.Count -eq 1) 'Expected one gateway port'
+            $port = $ports[0]
+            Assert-True ($port.host_ip -eq '127.0.0.1' -and $port.published -eq '8080' -and
+                $port.target -eq 8080 -and $port.protocol -eq 'tcp') 'Unexpected gateway port'
+        } else {
+            Assert-True (-not $service.Value.ports) "Published host port on $($service.Name)"
+        }
     }
+    Assert-True ($null -ne $configuration.services.gateway) 'Missing gateway service'
     Assert-True (-not $configuration.services.'chat-service'.container_name) 'Fixed chat-service container name'
     Invoke-Docker @('compose', 'up', '-d', '--build') | Out-Host
     $deadline = (Get-Date).AddSeconds(90)
@@ -237,18 +246,25 @@ function Test-ComposeStart {
         $containers = @($raw -split "`n" | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
         $running = @($containers | Where-Object { $_.State -eq 'running' })
         $unhealthy = @($containers | Where-Object { $_.Health -and $_.Health -ne 'healthy' })
-        if ($running.Count -eq 4 -and $unhealthy.Count -eq 0) {
+        if ($running.Count -eq 5 -and $unhealthy.Count -eq 0) {
             foreach ($container in $containers) {
                 $inspect = Invoke-Docker @('inspect', $container.ID)
                 $details = @($inspect | ConvertFrom-Json)[0]
                 $bindings = @($details.HostConfig.PortBindings.PSObject.Properties)
-                Assert-True ($bindings.Count -eq 0) 'Container unexpectedly publishes a host port'
+                if ($container.Service -eq 'gateway') {
+                    Assert-True ($bindings.Count -eq 1 -and $bindings[0].Name -eq '8080/tcp') 'Unexpected gateway port binding'
+                    $addresses = @($bindings[0].Value)
+                    Assert-True ($addresses.Count -eq 1 -and $addresses[0].HostIp -eq '127.0.0.1' -and
+                        $addresses[0].HostPort -eq '8080') 'Gateway port is missing or not bound to loopback'
+                } else {
+                    Assert-True ($bindings.Count -eq 0) 'Container unexpectedly publishes a host port'
+                }
             }
-            return [pscustomobject]@{ Services = 4; PublishedHostPorts = 0 }
+            return [pscustomobject]@{ Services = 5; PublishedHostPorts = 1 }
         }
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
-    throw 'S2: not all four services are running and healthy'
+    throw 'S2: not all five services are running and healthy'
 }
 
 # S8 verlangt auch im Gesamtlauf einen echten erfolgreichen Java-Stiltest.
