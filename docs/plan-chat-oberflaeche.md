@@ -311,7 +311,36 @@ Bei Abweichungen einen begründeten Korrekturschritt ergänzen und wiederholen.
 Abschliessend den Unterschied zum geprüften Commit kontrollieren.
 Die Sprach- und Dateiprüfung am Stand des vorgesehenen Tags wiederholen.
 
-**Geprüft und korrigiert** — offen.
+**Geprüft und korrigiert**
+
+Geprüfter Anwendungsstand ist `c9d6104`. Die Abnahmenotiz wird als eigener
+Dokumentationscommit ergänzt.
+
+- **S1:** Frischer Klon mit `.env` aus `.env.example`. Compose baute und startete
+  fünf Dienste. Nur der Gateway veröffentlichte `127.0.0.1:8080`. Im
+  vorhandenen Netz `chat-net` liefen nur Container des Prüfprojekts.
+- **S2–S4:** Chrome 159 zeigte Raumverlauf, Absender und Uhrzeit. Zwei Fenster
+  sendeten je drei eindeutige Beiträge. Die Gegenseite zeigte jeden Beitrag
+  einmal und innerhalb von höchstens 84 ms. Ein drittes Fenster empfing in B
+  keine A-Nachrichten. Nach dem Wechsel zeigte es alle sechs Beiträge im
+  Verlauf und empfing die nächste Nachricht live.
+- **S5:** Nach `docker compose restart chat-service` war der Ausfall in zwei
+  Fenstern sichtbar. Beide verbanden sich wieder. Zwei danach gesendete
+  Beiträge erschienen mit der früheren Nachricht jeweils einmal.
+- **S6:** Die Browserprüfung zeigte HTML-artigen Fremdtext als Text. Ein Beitrag
+  mit 2000 Zeichen brach im 380 Pixel breiten Fenster um. Leere Eingaben blieben
+  gesperrt.
+- **S7:** Bei gestopptem Chat-Service meldete der Browser den Sendefehler
+  und behielt den Entwurf. Nach dem Start nahm der Server denselben Text an.
+- **S8:** Versionierte Texte und Dateinamen wurden auf kyrillische Zeichen
+  geprüft. Die Prüfung fand keine Treffer. `.env`, `node_modules`, lokale
+  Prüfprotokolle und private Unterlagen fehlen in der Git-Dateiliste.
+- Der README-Befehl bestand im frischen Klon mit allen elf Chromium-Tests.
+  Dieselben elf Tests bestanden im installierten Chrome. `mvn -B clean test`
+  bestand mit 44 Tests im Chat-Service und 101 im Batch-Writer, ohne
+  Fehler oder übersprungene Tests.
+
+Eine eigene Schlusskontrolle des Lernenden im Browser ist nicht bestätigt.
 
 ## Abgabe
 
