@@ -17,7 +17,6 @@ const randomParts = new Uint32Array(4);
 crypto.getRandomValues(randomParts);
 const senderId = randomParts.join("-");
 let currentRoom = null;
-let historyRequest = null;
 
 /** Prüft den Anzeigenamen, bevor die Raumansicht geöffnet wird. */
 function enterRoom(event) {
@@ -30,12 +29,18 @@ function enterRoom(event) {
     }
     displayName.value = name;
     const selectedRoom = roomSelection.selectedOptions[0];
-    currentRoom = { id: selectedRoom.value, name: selectedRoom.textContent };
+    currentRoom = {
+        id: selectedRoom.value,
+        name: selectedRoom.textContent,
+        messages: new Map(),
+        historyRequest: null,
+        stream: null
+    };
     roomTitle.textContent = currentRoom.name;
     joinView.hidden = true;
     roomView.hidden = false;
     leaveRoomButton.focus();
-    loadHistory();
+    openStream(currentRoom);
 }
 
 /** Erlaubt nach einer Korrektur des Namens erneut das Absenden. */
@@ -45,48 +50,125 @@ function clearNameError() {
 
 /** Beendet das Laden, damit die alte Antwort keine andere Auswahl überschreibt. */
 function leaveRoom() {
-    if (historyRequest) {
-        historyRequest.abort();
-        historyRequest = null;
-    }
+    const room = currentRoom;
     currentRoom = null;
+    room.stream.close();
+    if (room.historyRequest) {
+        room.historyRequest.abort();
+    }
+    retryHistoryButton.hidden = true;
+    historyStatus.textContent = "";
     messageList.replaceChildren();
     roomView.hidden = true;
     joinView.hidden = false;
     roomSelection.focus();
 }
 
-/** Der Verlauf ist die erste Datenquelle beim Eintritt in einen Raum. */
-async function loadHistory() {
+/** Der Live-Empfang beginnt vor dem Verlauf, damit beim Einstieg keine Lücke entsteht. */
+function openStream(room) {
+    historyStatus.textContent = "Verbindung wird aufgebaut …";
+    const roomId = encodeURIComponent(room.id);
+    const stream = new EventSource(`/api/stream?roomId=${roomId}`);
+    room.stream = stream;
+
+    // Auch nach dem Wechsel zurück in denselben Raum zählt nur die aktuelle Auswahl.
+    stream.addEventListener("open", () => {
+        if (currentRoom === room) {
+            loadHistory(room);
+        }
+    });
+
+    // SSE-Ereignisse und der Verlauf verwenden dieselbe Nachrichten-ID.
+    stream.addEventListener("message", event => {
+        if (currentRoom !== room) {
+            return;
+        }
+        const message = JSON.parse(event.data);
+        if (message.roomId === room.id) {
+            receiveMessage(room, message);
+        }
+    });
+}
+
+/** Der Verlaufsabruf darf auch nach einem schnellen Wechsel keine alte Ansicht ändern. */
+async function loadHistory(room) {
+    if (room.historyRequest) {
+        room.historyRequest.abort();
+    }
     const request = new AbortController();
-    historyRequest = request;
+    room.historyRequest = request;
     historyStatus.textContent = "Verlauf wird geladen …";
     retryHistoryButton.hidden = true;
-    const roomId = encodeURIComponent(currentRoom.id);
+    const roomId = encodeURIComponent(room.id);
 
     try {
-        const response = await fetch(`/api/messages?roomId=${roomId}`, { signal: request.signal });
+        const response = await fetch(`/api/messages?roomId=${roomId}`, {
+            signal: request.signal,
+            cache: "no-store"
+        });
         if (!response.ok) {
             throw new Error("History request failed");
         }
         const messages = await response.json();
-        if (historyRequest !== request) {
+        if (currentRoom !== room || room.historyRequest !== request) {
             return;
         }
-        for (const message of messages) {
-            const row = createMessageRow(message);
-            messageList.append(row);
-        }
-        historyStatus.textContent = messages.length === 0 ? "Noch keine Nachrichten." : "";
+        mergeHistory(room, messages);
     } catch {
-        if (historyRequest === request) {
+        if (currentRoom === room && room.historyRequest === request) {
             historyStatus.textContent = "Der Verlauf konnte nicht geladen werden.";
             retryHistoryButton.hidden = false;
         }
     } finally {
-        if (historyRequest === request) {
-            historyRequest = null;
+        if (room.historyRequest === request) {
+            room.historyRequest = null;
         }
+    }
+}
+
+/** Wiederholt nur die Abfrage für den aktuell gewählten Raum. */
+function retryHistory() {
+    loadHistory(currentRoom);
+}
+
+/** Die geordnete Historie kommt zuerst, danach noch fehlende Live-Ereignisse. */
+function mergeHistory(room, history) {
+    const combined = new Map();
+    for (const message of history) {
+        if (message.roomId === room.id) {
+            combined.set(message.id, message);
+        }
+    }
+    for (const message of room.messages.values()) {
+        if (!combined.has(message.id)) {
+            combined.set(message.id, message);
+        }
+    }
+    room.messages = combined;
+    const rows = document.createDocumentFragment();
+    for (const message of combined.values()) {
+        const row = createMessageRow(message);
+        rows.append(row);
+    }
+    messageList.replaceChildren(rows);
+    messageList.scrollTop = messageList.scrollHeight;
+    historyStatus.textContent = combined.size === 0 ? "Noch keine Nachrichten." : "";
+}
+
+/** Die ID verhindert eine doppelte Zeile bei einer Überschneidung mit dem Verlauf. */
+function receiveMessage(room, message) {
+    if (room.messages.has(message.id)) {
+        return;
+    }
+    room.messages.set(message.id, message);
+    const distanceFromBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight;
+    const row = createMessageRow(message);
+    messageList.append(row);
+    if (distanceFromBottom < 24) {
+        messageList.scrollTop = messageList.scrollHeight;
+    }
+    if (historyStatus.textContent === "Noch keine Nachrichten.") {
+        historyStatus.textContent = "";
     }
 }
 
@@ -117,4 +199,4 @@ function createMessageRow(message) {
 joinForm.addEventListener("submit", enterRoom);
 displayName.addEventListener("input", clearNameError);
 leaveRoomButton.addEventListener("click", leaveRoom);
-retryHistoryButton.addEventListener("click", loadHistory);
+retryHistoryButton.addEventListener("click", retryHistory);

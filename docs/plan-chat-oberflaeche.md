@@ -163,7 +163,18 @@ einmal. A–B–A schnell wechseln und die erste A-Antwort zuletzt freigeben.
 Nur die aktuelle Verbindung darf die Ansicht ändern. In B keine Beiträge aus A
 anzeigen. Nach dem Wechsel nach A Verlauf und nächste Live-Nachricht prüfen.
 
-**Geprüft und korrigiert** — offen.
+**Geprüft und korrigiert**
+
+- Fünf Chromium-Tests in einem Compose-Lauf bestanden. Während der
+  verzögerten Verlaufsantwort trafen beide Nachrichten live ein und
+  erschienen nach dem Abgleich jeweils nur einmal.
+- Im Wechsel A–B–A blieb eine Nachricht aus A in B unsichtbar. Nach der
+  Rückkehr zeigte A den Verlauf und das nächste Ereignis. Eine verspätete
+  Antwort der ersten Raumauswahl änderte die aktuelle Anzeige nicht.
+- Der Lernende erklärte, dass der Live-Stream schon während des Verlaufsabrufs
+  Nachrichten empfängt und die ID doppelte Einträge verhindert. Beim Raumwechsel
+  werden alter Stream und alter Abruf beendet. Die eigene Browserprüfung wurde
+  noch nicht bestätigt.
 
 ## 5. Senden und Entwurf · S3, S6, S7
 
