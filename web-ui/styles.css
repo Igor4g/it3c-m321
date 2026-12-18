@@ -53,6 +53,7 @@ label {
 
 input,
 select,
+textarea,
 button {
     min-height: 2.75rem;
     border-radius: .55rem;
@@ -61,7 +62,8 @@ button {
 }
 
 input,
-select {
+select,
+textarea {
     width: 100%;
     border: 1px solid #a2b5c0;
     background: #fff;
@@ -74,6 +76,11 @@ button {
     color: #fff;
     font-weight: 650;
     cursor: pointer;
+}
+
+button:disabled {
+    opacity: .55;
+    cursor: default;
 }
 
 #join-form button {
@@ -143,4 +150,31 @@ button {
 .message-content {
     margin: .25rem 0 0;
     white-space: pre-wrap;
+}
+
+/* Der Entwurf bleibt auch auf schmalen Bildschirmen gut erreichbar. */
+.send-form {
+    padding: 1rem;
+    border-top: 1px solid #cedae0;
+}
+
+.send-controls {
+    display: flex;
+    align-items: flex-end;
+    gap: .65rem;
+    margin-top: .4rem;
+}
+
+.send-controls textarea {
+    min-width: 0;
+    resize: vertical;
+}
+
+#send-error {
+    margin: .5rem 0 0;
+    color: #a12424;
+}
+
+#send-error:empty {
+    margin: 0;
 }

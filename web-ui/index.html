@@ -33,6 +33,15 @@
             <p id="history-status" class="history-status" role="status"></p>
             <button id="retry-history" class="secondary-button retry-button" type="button" hidden>Verlauf erneut laden</button>
             <ol id="message-list" class="message-list" aria-label="Nachrichten"></ol>
+            <!-- Der Entwurf und seine Fehlermeldung bleiben bei einem Sendefehler sichtbar. -->
+            <form id="send-form" class="send-form">
+                <label for="draft">Nachricht</label>
+                <div class="send-controls">
+                    <textarea id="draft" rows="2" required></textarea>
+                    <button id="send-button" type="submit" disabled>Senden</button>
+                </div>
+                <p id="send-error" role="alert"></p>
+            </form>
         </section>
     </main>
 </body>

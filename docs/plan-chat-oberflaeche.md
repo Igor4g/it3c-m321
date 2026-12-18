@@ -197,7 +197,23 @@ Bei `docker compose stop chat-service` muss ein Sendeversuch möglich sein.
 Fehlermeldung und unveränderten Text prüfen. Nach `docker compose start chat-service`
 denselben Entwurf einmal senden. Auch eine langsame POST-Antwort prüfen.
 
-**Geprüft und korrigiert** — offen.
+**Geprüft und korrigiert**
+
+- Acht Chromium-Tests in einem Compose-Lauf bestanden. Zwei Browserfenster
+  sendeten je drei Nachrichten. Jeder Beitrag war auf der Gegenseite innerhalb
+  von zwei Sekunden sichtbar und erschien je Fenster einmal.
+- Leere Eingaben blieben gesperrt. Bei simuliertem HTTP 502 blieb der Entwurf
+  erhalten und konnte erneut gesendet werden. Eine verspätete POST-Antwort
+  liess einen inzwischen neu eingegebenen Entwurf stehen.
+- Die Prüfung eines leeren Raums wurde von parallel eintreffenden Beiträgen
+  getrennt. Danach bestand der gesamte Browser-Testlauf.
+- S7 zusätzlich im Browser am isolierten Stack geprüft. Bei gestopptem
+  Chat-Service erschien die Fehlermeldung, der Entwurf blieb unverändert und
+  wurde nach dem Start mit HTTP 202 angenommen. Der Gateway wartet höchstens
+  drei Sekunden auf den Verbindungsaufbau zum Chat-Service.
+- Der Lernende erklärte, dass HTTP 202 die Annahme bestätigt und die Nachricht
+  über SSE einmal angezeigt wird. Bei einem Fehler bleibt der Entwurf erhalten.
+  Der Benutzer kann erneut auf «Senden» klicken.
 
 ## 6. Wiederverbindung · S5
 

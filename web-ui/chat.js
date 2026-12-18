@@ -8,6 +8,10 @@ const leaveRoomButton = document.querySelector("#leave-room");
 const historyStatus = document.querySelector("#history-status");
 const retryHistoryButton = document.querySelector("#retry-history");
 const messageList = document.querySelector("#message-list");
+const sendForm = document.querySelector("#send-form");
+const draftInput = document.querySelector("#draft");
+const sendButton = document.querySelector("#send-button");
+const sendError = document.querySelector("#send-error");
 const timeFormatter = new Intl.DateTimeFormat("de-CH", {
     hour: "2-digit",
     minute: "2-digit"
@@ -16,6 +20,8 @@ const timeFormatter = new Intl.DateTimeFormat("de-CH", {
 const randomParts = new Uint32Array(4);
 crypto.getRandomValues(randomParts);
 const senderId = randomParts.join("-");
+const drafts = new Map();
+const pendingSends = new Set();
 let currentRoom = null;
 
 /** Prüft den Anzeigenamen, bevor die Raumansicht geöffnet wird. */
@@ -39,8 +45,66 @@ function enterRoom(event) {
     roomTitle.textContent = currentRoom.name;
     joinView.hidden = true;
     roomView.hidden = false;
+    draftInput.value = drafts.get(currentRoom.id) ?? "";
+    sendError.textContent = "";
+    updateSendButton();
     leaveRoomButton.focus();
     openStream(currentRoom);
+}
+
+/** Speichert jeden Entwurf beim Tippen unter der Kennung des aktiven Raums. */
+function saveDraft() {
+    drafts.set(currentRoom.id, draftInput.value);
+    sendError.textContent = "";
+    updateSendButton();
+}
+
+/** Auch bei einer verlorenen Live-Verbindung bleibt ein Sendeversuch möglich. */
+function updateSendButton() {
+    const empty = draftInput.value.trim() === "";
+    const pending = pendingSends.has(currentRoom.id);
+    sendButton.disabled = empty || pending;
+}
+
+/** Der POST bestätigt die Annahme. Die Nachricht erscheint über den Live-Stream. */
+async function sendMessage(event) {
+    event.preventDefault();
+    const roomId = currentRoom.id;
+    const content = draftInput.value;
+    if (content.trim() === "" || pendingSends.has(roomId)) {
+        return;
+    }
+    pendingSends.add(roomId);
+    sendError.textContent = "";
+    updateSendButton();
+
+    try {
+        const data = { roomId, senderId, senderName: displayName.value, content };
+        const body = JSON.stringify(data);
+        const response = await fetch("/api/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body
+        });
+        if (response.status !== 202) {
+            throw new Error("Message was not accepted");
+        }
+        if (drafts.get(roomId) === content) {
+            drafts.delete(roomId);
+            if (currentRoom?.id === roomId) {
+                draftInput.value = "";
+            }
+        }
+    } catch {
+        if (currentRoom?.id === roomId) {
+            sendError.textContent = "Nachricht konnte nicht gesendet werden. Bitte versuche es erneut.";
+        }
+    } finally {
+        pendingSends.delete(roomId);
+        if (currentRoom?.id === roomId) {
+            updateSendButton();
+        }
+    }
 }
 
 /** Erlaubt nach einer Korrektur des Namens erneut das Absenden. */
@@ -200,3 +264,5 @@ joinForm.addEventListener("submit", enterRoom);
 displayName.addEventListener("input", clearNameError);
 leaveRoomButton.addEventListener("click", leaveRoom);
 retryHistoryButton.addEventListener("click", retryHistory);
+draftInput.addEventListener("input", saveDraft);
+sendForm.addEventListener("submit", sendMessage);

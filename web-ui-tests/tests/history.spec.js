@@ -85,6 +85,10 @@ test("unterscheidet eigene und fremde Nachrichten bei gleichem Namen", async ({ 
 
 // Ein Ladefehler hat einen eigenen Zustand und vermischt sich nicht mit einem leeren Verlauf.
 test("zeigt einen Ladefehler und danach den leeren Raum", async ({ page }) => {
+    // Der simulierte leere Raum erhält keine Beiträge aus parallel laufenden Live-Tests.
+    await page.route("**/api/stream?*", async route => {
+        await route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
+    });
     let attempts = 0;
     await page.route("**/api/messages?*", async route => {
         attempts += 1;
