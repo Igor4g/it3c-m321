@@ -276,7 +276,21 @@ Mit `git ls-files` prüfen, dass weder Zugangsdaten noch lokale Testdaten,
 `node_modules`, `.grill/` oder `tempContext/` versioniert sind. Die Texte der
 Abgabe auf Deutsch und die Codebezeichner und Logmeldungen auf Englisch prüfen.
 
-**Geprüft und korrigiert** — offen.
+**Geprüft und korrigiert**
+
+- Der im README genannte Compose-Befehl führte alle elf Browser-Tests
+  einschliesslich S5 und S6 erfolgreich in einem Lauf aus.
+- Die Startanleitung, manuelle Prüfung S1–S8 und Tabelle «Stand» wurden
+  aktualisiert. Die Ausschlüsse für lokale Unterlagen, Protokolle, `.env`
+  und `node_modules` geprüft.
+- Die bisherige Compose-Abnahme der Live-Zustellung bestand S2–S8 im
+  getrennten Prüfnetz. Bei gestoppter DB kamen 100 Nachrichten live in
+  1,619 Sekunden an. Nach dem Start waren genau diese 100 IDs gespeichert.
+  Der Pausentest stellte 5000 Nachrichten zu und mass höchstens 1000
+  wartende und unbestätigte Nachrichten an der pausierten Instanz.
+- Der Lernende erklärte, dass die Browser-Tests in einem eigenen Container
+  laufen und den Gateway über das interne Netz erreichen. Vor dem Testlauf
+  werden Verlaufsabruf und Live-Stream auf Bereitschaft geprüft.
 
 ## 8. Abnahme aus einem frischen Klon · S1–S8
 

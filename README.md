@@ -1,64 +1,89 @@
-# M321 — Chat-App: Persistenz und Live-Zustellung
+# M321 — Chat-App
 
 Lernprojekt zum Modul **M321 Verteilte Systeme programmieren**, Klasse IT3c.
-Bewertung 1 ergänzt den Batch-Writer; Bewertung 2 ergänzt die raumbezogene
-Live-Zustellung und Wiederaufnahme im bestehenden Chat-Service.
-
-Die [Nachprüfung vom 13.11.2026](docs/nachpruefung-live-zustellung.md) dokumentiert
-Korrekturen nach der ersten Abgabe: Cursor-Ausschlüsse, Übergabereihenfolge und
-eine erweiterte Stilprüfung. Neue Commits ändern den Abgabetag `bewertung-2`
-nicht automatisch; für die Bewertung zählt dessen tatsächlich veröffentlichter Stand.
+Die Chat-App speichert Beiträge dauerhaft und liefert sie live in den jeweils
+gewählten Raum. Im Browser stehen zwei feste Räume mit Verlauf zur Verfügung.
 
 ## Stand
 
 | Baustein | Technologie | Aufgabe | Stand |
 |---|---|---|---|
-| chat-service | Java 21, Spring Boot 3 | POST, eigene Fanout-Queue, SSE je Raum und Wiederaufnahme | 41 Anwendungstests; korrigierte Abnahme siehe Nachprüfung |
+| web-ui | HTML, CSS, JavaScript | Einstieg, Verlauf, Senden und Live-Chat | Bestandteil von Bewertung 3 |
+| gateway | Nginx | Startseite und Weiterleitung von `/api/` | Einziger Host-Port ist 8080 |
+| chat-service | Java 21, Spring Boot 3 | POST, Raumverlauf, SSE und Wiederaufnahme | Liefert die Browser-API |
 | rabbitmq | RabbitMQ 3.13 | Dauerhafte Persistenz-Queue und eigene Live-Kopie je Chat-Instanz | in Compose eingebunden |
-| batch-writer | Java 21, Spring Boot 3 | Einziger SQL-Schreiber, ACK nach COMMIT | Bewertung 1 abgeschlossen; 101 Tests grün |
+| batch-writer | Java 21, Spring Boot 3 | Einziger SQL-Schreiber, ACK nach COMMIT | Bestandteil von Bewertung 1 |
 | postgres | PostgreSQL 16 | Dauerhafter Verlauf; Chat-Service liest, Writer schreibt | Schema und Datenvolume vorhanden |
 
-Die erste eigene Schlussabnahme für Bewertung 2 steht im
-[Abnahmebericht](docs/abnahme-live-zustellung.md), die spätere Korrekturprüfung in der
-[Nachprüfung](docs/nachpruefung-live-zustellung.md).
-Login/Keycloak, Gateway, Oberfläche, Raumverwaltung sowie Gelesen- und
-Geliefert-Status gehören nicht zu dieser Abgabe. Das spätere allgemeine Lastziel
-von 100'000 Nachrichten pro Minute wird nicht als erreicht behauptet.
+Der Anzeigename wird beim Einstieg eingegeben. Die Oberfläche verwendet
+feste Räume und eine eigene Absender-ID pro Seite.
 
-## Start und Tests
+## Start im Browser
 
-Voraussetzungen: **JDK 21**, **Maven 3.9**, **Git**, laufender **Docker mit Compose v2**.
-Docker wird auch für die echten RabbitMQ-/PostgreSQL-Integrationstests benötigt.
+Für die Web-App genügen **Docker mit Compose v2** und ein aktueller **Chrome**.
+Aus einem frischen Klon den Stack starten.
 
 ```bash
 git clone https://github.com/Igor4g/it3c-m321.git
 cd it3c-m321
 cp .env.example .env
-mvn clean test
-docker compose config --quiet
 docker compose up -d --build
 docker compose ps
 ```
 
 In PowerShell lautet der Kopierbefehl `Copy-Item .env.example .env`.
-Die Beispielwerte reichen für den lokalen Schulstack. Eigene Zugangsdaten gehören
-nur in die ignorierte `.env`. Auch `tempContext/` und Build-Artefakte bleiben lokal.
+Die Beispielwerte reichen für den lokalen Schulstack. Zugangsdaten gehören
+in die ignorierte `.env`. Der Gateway ist unter [localhost:8080](http://localhost:8080)
+erreichbar. Die übrigen Dienste sind über das Docker-Netz `chat-net` verbunden.
 
-Kein Dienst veröffentlicht Host-Ports. Alle Dienste sprechen über `chat-net`.
-HTTP-Prüfclients laufen ebenfalls in diesem Netz. Zwei Chat-Instanzen starten mit:
+## Bedienung und Abnahme im Browser
+
+1. **S1** · Nach dem Start `http://localhost:8080` öffnen. In `docker compose ps`
+   erscheint nur beim Gateway eine Port-Zuordnung, `127.0.0.1:8080->8080/tcp`.
+2. **S2** · Im ersten Fenster «Anna» eingeben und Raum A betreten. Zur Vorbereitung
+   eine Nachricht senden und warten, bis sie in der Anzeige erscheint. Raum A in
+   einem zweiten Fenster als «Lea» öffnen. Der Verlauf zeigt die älteste Nachricht
+   zuoberst, jeweils mit Absender und Uhrzeit.
+3. **S3** · In beiden Fenstern je drei markierte Nachrichten senden. Jede
+   erscheint im Gegenfenster innerhalb von zwei Sekunden und in jedem Fenster
+   genau einmal. Eigene Beiträge stehen rechts und tragen den Zusatz «du».
+4. **S4** · Ein drittes Fenster in Raum B öffnen. Einen Beitrag in A senden.
+   In B bleibt er unsichtbar. Mit «Raum wechseln» aus dem dritten Fenster nach A
+   gehen. Der gespeicherte Verlauf und der nächste Live-Beitrag erscheinen.
+5. **S5** · Mit beiden Fenstern in A `docker compose restart chat-service`
+   ausführen. Der Verbindungsverlust ist sichtbar. Sobald das zweite Fenster
+   wieder verbunden ist, zwei markierte Beiträge schicken. Das erste Fenster
+   zeigt nach der automatischen Wiederverbindung beide jeweils einmal.
+6. **S6** · Den HTML-Testtext aus der [Spezifikation](docs/spec-chat-oberflaeche.md)
+   senden und als Text im zweiten Fenster prüfen. Es öffnet sich kein Dialog.
+   Einen Text aus 2000 Zeichen ohne Leerzeichen senden und den Zeilenumbruch
+   im schmalen Fenster prüfen. Bei einer leeren Eingabe ist «Senden» gesperrt.
+7. **S7** · `docker compose stop chat-service` ausführen. Beim Senden erscheint
+   eine Fehlermeldung und der Text bleibt im Eingabefeld.
+   Mit `docker compose start chat-service` wieder starten und den vorhandenen
+   Entwurf erneut senden.
+8. **S8** · `web-ui/`, dieses README und die Liste der versionierten Dateien
+   prüfen. Kommentare und Dokumentation sind deutsch, Codebezeichner englisch.
+   Lokale Zugangsdaten und installierte Node-Pakete bleiben ausserhalb von Git.
+
+## Automatische Tests
+
+Nach dem Start prüft ein Befehl alle Browserfälle. Der Testdienst nutzt das
+interne Docker-Netz und sendet eigene Testbeiträge in die Schulräume. Für die
+manuelle Abnahme empfiehlt sich ein frischer Stack. Auf dem Host genügt Docker.
 
 ```bash
-docker compose up -d --scale chat-service=2
+docker compose run --rm --build ui-tests
 ```
 
-`mvn clean test` prüft beide Module in einem Lauf: Writer-Fehlerfälle,
-echte HTTP-/RabbitMQ-Verteilung an zwei Instanzen und Wiederaufnahme mit PostgreSQL.
-Der korrigierte Gesamtlauf vom 13.11.2026 umfasst 142 erfolgreiche Tests ohne Auslassungen.
-`CodeStyleTest` prüft Zweckkommentare an Klassen/Methoden, das Java-Stream-Verbot,
-verschachtelte Methoden-/Konstruktorargumente und Empfängerketten;
-deutsche Sprache und Verständlichkeit werden zusätzlich manuell geprüft.
-Die Maven-Testcontainer verwenden eigene, vorübergehende Ports. Das ändert die
-portfreie Produktionskonfiguration in Compose nicht.
+Die Chromium-Tests prüfen unter anderem die Textdarstellung (S6),
+Wiederverbindung ohne Duplikate (S5), Live-Zustellung, Raumwechsel und
+Sendefehler. Der [Umsetzungsplan](docs/plan-chat-oberflaeche.md) dokumentiert
+zusätzlich die Prüfungen mit echten Dienstunterbrüchen.
+
+Für die Backend-Tests sind zusätzlich Java 21 und Maven 3.9 nötig.
+`mvn clean test` prüft beide Java-Module mit Docker-Testcontainern. Die Tests
+umfassen Writer, Live-Verteilung, Verlauf, Wiederaufnahme und Java-Code-Stil.
 
 Die zusätzliche Compose-Abnahme läuft unter Windows aus einem frischen Stack mit
 anfangs einer Chat-Instanz. Nach dem Maven-Gesamtlauf:
@@ -73,6 +98,18 @@ Dienste; es ist für einen eigenen Prüfstack gedacht. Es löscht keine Datenvol
 Voraussetzungen, einzelne Szenarien und die ignorierten Ergebnisdateien.
 
 ## Nachrichtenweg
+
+Der Browser lädt die Dateien unter `localhost:8080` vom Nginx-Gateway. Dieser
+leitet `/api/messages` und `/api/stream` an den internen Chat-Service weiter.
+Da Seite und API denselben Ursprung verwenden, braucht der Browser keine
+CORS-Freigabe. Für SSE leitet Nginx Ereignisse ohne Antwortpufferung weiter.
+Der Browser öffnet den Stream vor dem Abruf der Raumhistorie. Nach einer
+Wiederverbindung gleicht er die Historie anhand der Nachrichten-IDs erneut ab.
+
+`GET /messages?roomId=<UUID>` liefert den vollständigen Raumverlauf aus
+PostgreSQL, ergänzt um frische Nachrichten aus dem RAM-Puffer.
+Mit der Zahl der Nachrichten wachsen Antwort und Speicherbedarf im Browser.
+Die Oberfläche lädt den Raumverlauf für die Schulumgebung in einer Antwort.
 
 `POST /messages` nimmt JSON mit `roomId` (UUID), `senderId`, `senderName` und
 `content` entgegen. Der Server ergänzt `id` und `sentAt`. HTTP 202 mit diesen beiden
@@ -162,12 +199,12 @@ gezielt über ihre aktuelle Container-Adresse an.
 
 Im `chat-service/src/main/java/ch/benedict/m321/chatservice/`:
 
-- `controller`: POST- und SSE-Vertrag, Parameterprüfung.
+- `controller`: POST-, Verlaufs- und SSE-Vertrag, Parameterprüfung.
 - `messaging/LiveMessageConsumer`: eine Live-Kopie aus RabbitMQ entgegennehmen.
 - `service/MessageService`, `MessageTimestamp`, `MessagePublisher`: Identität,
   monotone Mikrosekunden-Zeit je Instanz und geordnete Veröffentlichung.
 - `service/StreamService`, `StreamSession`: Räume, Verbindungen, begrenzte Ausgabe.
-- `service/ReplayService`, `RecentMessageBuffer`: Historie und Live-Übergabe.
+- `service/RoomHistoryService`, `ReplayService`, `RecentMessageBuffer`: Historie und Live-Übergabe.
 - `repository/MessageHistoryRepository`: ausschliesslich parametrisierte SQL-Leseabfragen.
 - `config`: Queue-, Listener-, Publisher- und Pufferkonfiguration.
 
@@ -183,6 +220,7 @@ Das Writer-Schema wird beim ersten PostgreSQL-Start mit leerem Datenvolume
 initialisiert. Eine geänderte `.env` initialisiert vorhandene Daten nicht neu.
 Der Chat-Service führt keine Schema-Initialisierung oder SQL-Schreibzugriffe aus.
 
+- [Spezifikation](docs/spec-chat-oberflaeche.md) und [Umsetzungsplan](docs/plan-chat-oberflaeche.md) für Bewertung 3.
 - [Spezifikation Bewertung 2](docs/spec-live-zustellung.md): eigene Darstellung des Lernenden und S1–S8.
 - [Umsetzungsplan Bewertung 2](docs/plan-live-zustellung.md): vor Code gepushter Plan, KI-Aufträge und Prüfnotizen.
 - [Abnahme Bewertung 2](docs/abnahme-live-zustellung.md): geprüfter Commit, Befehle, Messwerte und Grenzen.
@@ -193,11 +231,15 @@ Der Chat-Service führt keine Schema-Initialisierung oder SQL-Schreibzugriffe au
   [Vorlagenplan](docs/plan-chat-service.md), [Flipchart](docs/flipchart-chat-app.png): historische Gesamtplanung;
   die Bewertungsspezifikationen bestimmen den tatsächlichen Umfang.
 
-## Abgabe Bewertung 2
+## Abgabe Bewertung 3
 
-Gleicher Fork wie bei Bewertung 1, fertiger Stand auf `main`, Tag `bewertung-2`
-auf dem geprüften Stand erstellen und pushen. Anschliessend Fork-Link im
-Abgabeportal einreichen. Termin laut Unterrichtsmitteilung: **13.11.2026 gegen
-Tagesende**. `bewertung-1` bleibt auf seinem ursprünglichen Stand.
-Eigene Tests belegen eigene Prüfungen; Lehrerskript und späteres Code-Review-Gespräch
-sind eigenständige Bewertungsteile und keine vorab garantierten Punkte.
+Der geprüfte Stand gehört auf `main` im bisherigen Fork. Abgabetermin ist
+**18.12.2026, 23:59 Uhr Schweizer Zeit**. Den Tag `bewertung-3` auf diesem
+Stand erstellen und veröffentlichen. Das Code-Review mit grill-me bezieht sich
+auf den getaggten Commit.
+
+```bash
+git push origin main
+git tag bewertung-3
+git push origin bewertung-3
+```

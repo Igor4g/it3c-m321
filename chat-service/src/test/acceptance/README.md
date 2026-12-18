@@ -1,8 +1,8 @@
 # Compose-Abnahme der Live-Zustellung
 
-Diese Werkzeuge prüfen S2–S8 zusätzlich zu den JUnit-Tests. Sie verändern keine
-Produktkonfiguration, veröffentlichen keine Ports und löschen weder Queues noch
-Datenvolumes. Neue UUID-Räume trennen die Messreihen.
+Diese Werkzeuge prüfen S2–S8 der Live-Zustellung zusätzlich zu den JUnit-Tests.
+Die Startprüfung berücksichtigt den Gateway aus Bewertung 3 und erwartet
+genau dessen Portzuordnung. Neue UUID-Räume trennen die Messreihen.
 
 ## Vollständiger Lauf
 
@@ -17,10 +17,10 @@ powershell -NoProfile -File chat-service/src/test/acceptance/verify-live.ps1 -Sc
 
 Der erste Befehl ist S1. `All` führt S2, S3, S4, S5, S6, S7 und S8 auf demselben
 Stack aus, ohne dessen Daten zwischen den Szenarien zurückzusetzen. Für S2 wird
-ein neuer Stack mit anfangs einer Chat-Instanz erwartet. Ein neuer Klon darf nicht
-parallel zum persönlichen Stack laufen, weil beide das Netz `chat-net` verwenden.
-Den persönlichen Stack vorher mit `docker compose down` **ohne `-v`** beenden.
-Ein anderer Compose-Projektname gibt dem Prüfklon eigene Datenvolumes.
+ein eigener Stack mit anfangs einer Chat-Instanz erwartet. Ein anderer
+Compose-Projektname gibt dem Prüfklon eigene Datenvolumes. Beim wiederverwendeten
+Compose-Netz ist auch ein eigener Netzwerkname nötig. Das Skript liest diesen
+aus der wirksamen Compose-Konfiguration. Port 8080 muss für den Prüf-Gateway frei sein.
 
 Ergebnisse liegen unter `chat-service/target/acceptance/results.json`;
 `queue-samples.json` enthält die Stichproben während der Pause in S6.
@@ -40,7 +40,7 @@ und verständliche Begründungen gelesen, weil der Java-Parser nur deren Existen
 
 `verify-live.ps1` steuert Docker auf dem Host und liest Queue-/SQL-Zustände.
 Ein vorübergehender `node:22-alpine`-Container führt `live-client.mjs` innerhalb
-von `chat-net` aus. Er besitzt weder Docker-Socket noch Zugangsdaten. Er verwendet
+des konfigurierten Compose-Netzes aus. Er besitzt weder Docker-Socket noch Zugangsdaten. Er verwendet
 nur Node-Bordmittel, HTTP und vollständige SSE-Ereignisse; kein npm-Install nötig.
 Die Instanz-Adressen werden nach Skalierung neu ermittelt.
 

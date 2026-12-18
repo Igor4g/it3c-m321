@@ -21,3 +21,7 @@ dist/
 
 # Lokale Unterrichtsunterlagen und Arbeitsnotizen
 /tempContext/
+
+# Lokale grill-me-Sitzungen und Gesprächsprotokolle
+.grill/
+docs/grill-protokoll-*.md

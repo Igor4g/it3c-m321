@@ -5,6 +5,6 @@ WORKDIR /tests
 # Testwerkzeug und Browser-Image verwenden dieselbe Playwright-Version.
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY playwright.config.js ./
+COPY playwright.config.js ready.js ./
 COPY tests/ ./tests/
 CMD ["npm", "test"]

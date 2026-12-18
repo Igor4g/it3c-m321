@@ -42,7 +42,7 @@ function Get-ChatInstances {
         $container = @($raw | ConvertFrom-Json)[0]
         $instances += [pscustomobject]@{
             Id = $identifier.Trim()
-            Address = $container.NetworkSettings.Networks.'chat-net'.IPAddress
+            Address = $container.NetworkSettings.Networks.PSObject.Properties[$script:chatNetwork].Value.IPAddress
         }
     }
     Assert-True ($instances.Count -gt 0) 'No chat-service containers found'
@@ -141,7 +141,7 @@ function Invoke-Client {
     $secondAddress = $Instances[0].Address
     if ($Instances.Count -gt 1) { $secondAddress = $Instances[1].Address }
     $mount = $PSScriptRoot.Replace('\', '/') + ':/checks:ro'
-    $arguments = @('run', '--rm', '-i', '--name', $clientName, '--network', 'chat-net', '-v',
+    $arguments = @('run', '--rm', '-i', '--name', $clientName, '--network', $script:chatNetwork, '-v',
         $mount, 'node:22-alpine', 'node', '/checks/live-client.mjs', $Name,
         $Instances[0].Address, $secondAddress)
     $quoted = foreach ($argument in $arguments) { '"' + $argument.Replace('"', '\"') + '"' }
@@ -270,9 +270,9 @@ function Test-ComposeStart {
 # S8 verlangt auch im Gesamtlauf einen echten erfolgreichen Java-Stiltest.
 function Test-SourceRules {
     # Ein fremdes globales Ignore-File ist für die Prüfung versionierter Dateien unerheblich.
-    $tracked = & git -c 'core.excludesFile=' ls-files .env tempContext
+    $tracked = & git -c 'core.excludesFile=' ls-files -- .env tempContext .grill 'docs/grill-protokoll-*' ':(glob)**/node_modules/**'
     Assert-True ($LASTEXITCODE -eq 0) 'git ls-files failed'
-    Assert-True (-not $tracked) '.env or tempContext is tracked'
+    Assert-True (-not $tracked) 'Local files are tracked'
     $report = Join-Path $projectRoot 'chat-service/target/surefire-reports/TEST-ch.benedict.m321.chatservice.CodeStyleTest.xml'
     Assert-True (Test-Path -LiteralPath $report) 'Run mvn clean test before S8'
     [xml]$test = Get-Content -Raw -LiteralPath $report
@@ -282,6 +282,11 @@ function Test-SourceRules {
 
 # All behält denselben Stack und dessen Daten zwischen S2 und S8 unverändert bei.
 try {
+    # Ein überschriebenes Netz erlaubt dieselbe Prüfung in einem getrennten Compose-Projekt.
+    $rawConfiguration = Invoke-Docker @('compose', 'config', '--format', 'json')
+    $composeConfiguration = $rawConfiguration | ConvertFrom-Json
+    $script:chatNetwork = $composeConfiguration.networks.'chat-net'.name
+    Assert-True ([bool]$script:chatNetwork) 'Compose network name is missing'
     $scenarios = @($Scenario)
     if ($Scenario -eq 'All') { $scenarios = @('S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8') }
     Invoke-Docker @('pull', 'node:22-alpine') | Out-Host
