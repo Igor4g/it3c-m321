@@ -342,6 +342,26 @@ Dokumentationscommit ergänzt.
 
 Eine eigene Schlusskontrolle des Lernenden im Browser ist nicht bestätigt.
 
+## 9. Nachprüfung vor der Abgabe · S5, S7, S8
+
+**Änderungsgrund.** Die unabhängige Prüfung fand drei Randfälle beim
+Wiederverbinden und Senden. Die Anforderungen bleiben gleich.
+
+**Auftrag an die KI**
+
+> Korrigiere die im unabhängigen Review gefundenen Randfälle. Wiederhole einen
+> vorübergehend mit 503 fehlgeschlagenen Verlaufsabruf automatisch. Erhalte
+> die Leseposition abseits des Listenendes und schütze auch einen neu
+> eingegebenen identischen Entwurf vor einer verspäteten Sendeantwort.
+> Ergänze die fehlende Zwecknotiz beim Wiederverbindungsversuch.
+
+**Test.** Einen vorübergehenden HTTP 503 mit anschliessendem erfolgreichem
+Verlaufsabruf, die Leseposition nach dem Abgleich und einen während des Sendens
+neu eingegebenen identischen Text in Chrome prüfen. Den Browser-Testlauf
+wiederholen und die Abgabedateien kontrollieren.
+
+**Geprüft und korrigiert** — offen.
+
 ## Abgabe
 
 Nach Freigabe `main` und den Tag `bewertung-3` im bisherigen Fork veröffentlichen.
