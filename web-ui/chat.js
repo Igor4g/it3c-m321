@@ -41,13 +41,15 @@ function enterRoom(event) {
         name: selectedRoom.textContent,
         messages: new Map(),
         historyRequest: null,
+        historyRetryTimer: null,
         stream: null,
         retryTimer: null
     };
     roomTitle.textContent = currentRoom.name;
     joinView.hidden = true;
     roomView.hidden = false;
-    draftInput.value = drafts.get(currentRoom.id) ?? "";
+    const draft = drafts.get(currentRoom.id);
+    draftInput.value = draft?.text ?? "";
     sendError.textContent = "";
     updateSendButton();
     leaveRoomButton.focus();
@@ -57,7 +59,7 @@ function enterRoom(event) {
 
 /** Speichert jeden Entwurf beim Tippen unter der Kennung des aktiven Raums. */
 function saveDraft() {
-    drafts.set(currentRoom.id, draftInput.value);
+    drafts.set(currentRoom.id, { text: draftInput.value });
     sendError.textContent = "";
     updateSendButton();
 }
@@ -77,6 +79,7 @@ async function sendMessage(event) {
     if (content.trim() === "" || pendingSends.has(roomId)) {
         return;
     }
+    const sentDraft = drafts.get(roomId);
     pendingSends.add(roomId);
     sendError.textContent = "";
     updateSendButton();
@@ -92,7 +95,7 @@ async function sendMessage(event) {
         if (response.status !== 202) {
             throw new Error("Message was not accepted");
         }
-        if (drafts.get(roomId) === content) {
+        if (drafts.get(roomId) === sentDraft) {
             drafts.delete(roomId);
             if (currentRoom?.id === roomId) {
                 draftInput.value = "";
@@ -120,6 +123,7 @@ function leaveRoom() {
     const room = currentRoom;
     currentRoom = null;
     clearTimeout(room.retryTimer);
+    clearTimeout(room.historyRetryTimer);
     room.stream.close();
     if (room.historyRequest) {
         room.historyRequest.abort();
@@ -177,6 +181,7 @@ function reconnect(room, stream) {
     if (stream.readyState !== EventSource.CLOSED || room.retryTimer !== null) {
         return;
     }
+    // Ein alter Versuch darf nach einem Raumwechsel keinen Stream mehr öffnen.
     room.retryTimer = setTimeout(() => {
         room.retryTimer = null;
         if (currentRoom === room && room.stream === stream) {
@@ -186,7 +191,9 @@ function reconnect(room, stream) {
 }
 
 /** Der Verlaufsabruf darf auch nach einem schnellen Wechsel keine alte Ansicht ändern. */
-async function loadHistory(room) {
+async function loadHistory(room, retriesLeft = 3) {
+    clearTimeout(room.historyRetryTimer);
+    room.historyRetryTimer = null;
     if (room.historyRequest) {
         room.historyRequest.abort();
     }
@@ -201,6 +208,19 @@ async function loadHistory(room) {
             signal: request.signal,
             cache: "no-store"
         });
+        if (currentRoom !== room || room.historyRequest !== request) {
+            return;
+        }
+        if (response.status === 503 && retriesLeft > 0) {
+            historyStatus.textContent = "Verlauf vorübergehend nicht verfügbar. Neuer Versuch …";
+            // Bei einem kurzen DB-Ausfall kann der laufende Stream offen bleiben.
+            room.historyRetryTimer = setTimeout(() => {
+                if (currentRoom === room) {
+                    loadHistory(room, retriesLeft - 1);
+                }
+            }, 1000);
+            return;
+        }
         if (!response.ok) {
             throw new Error("History request failed");
         }
@@ -228,6 +248,8 @@ function retryHistory() {
 
 /** Die geordnete Historie kommt zuerst, danach noch fehlende Live-Ereignisse. */
 function mergeHistory(room, history) {
+    const scrollPosition = messageList.scrollTop;
+    const followLatest = isNearBottom();
     const combined = new Map();
     for (const message of history) {
         if (message.roomId === room.id) {
@@ -246,8 +268,14 @@ function mergeHistory(room, history) {
         rows.append(row);
     }
     messageList.replaceChildren(rows);
-    messageList.scrollTop = messageList.scrollHeight;
+    messageList.scrollTop = followLatest ? messageList.scrollHeight : scrollPosition;
     historyStatus.textContent = combined.size === 0 ? "Noch keine Nachrichten." : "";
+}
+
+/** Wer ältere Beiträge liest, behält die Leseposition. */
+function isNearBottom() {
+    const remaining = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight;
+    return remaining < 24;
 }
 
 /** Die ID verhindert eine doppelte Zeile bei einer Überschneidung mit dem Verlauf. */
@@ -256,10 +284,10 @@ function receiveMessage(room, message) {
         return;
     }
     room.messages.set(message.id, message);
-    const distanceFromBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight;
+    const followLatest = isNearBottom();
     const row = createMessageRow(message);
     messageList.append(row);
-    if (distanceFromBottom < 24) {
+    if (followLatest) {
         messageList.scrollTop = messageList.scrollHeight;
     }
     if (historyStatus.textContent === "Noch keine Nachrichten.") {

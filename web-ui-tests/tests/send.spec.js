@@ -93,3 +93,28 @@ test("bewahrt einen neuen Entwurf während einer langsamen Antwort", async ({ pa
     await expect(draft).toHaveValue(next);
     await expect(page.getByText(first, { exact: true })).toHaveCount(1);
 });
+
+// Auch eine bewusste Neueingabe desselben Texts gehört dem nächsten Entwurf.
+test("behält einen neu eingegebenen identischen Entwurf", async ({ page }) => {
+    const responseGate = Promise.withResolvers();
+    await page.route("**/api/messages", async route => {
+        const response = await route.fetch();
+        await responseGate.promise;
+        await route.fulfill({ response });
+    });
+    await join(page, "Lea");
+    const draft = page.getByLabel("Nachricht", { exact: true });
+    const sendButton = page.getByRole("button", { name: "Senden", exact: true });
+    const text = randomUUID();
+    await draft.fill(text);
+    await sendButton.click();
+    try {
+        await draft.fill("");
+        await draft.fill(text);
+    } finally {
+        responseGate.resolve();
+    }
+    await expect(sendButton).toBeEnabled();
+    await expect(draft).toHaveValue(text);
+    await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+});

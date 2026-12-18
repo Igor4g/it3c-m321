@@ -360,7 +360,17 @@ Verlaufsabruf, die Leseposition nach dem Abgleich und einen während des Sendens
 neu eingegebenen identischen Text in Chrome prüfen. Den Browser-Testlauf
 wiederholen und die Abgabedateien kontrollieren.
 
-**Geprüft und korrigiert** — offen.
+**Geprüft und korrigiert**
+
+- Alle 13 Browser-Tests bestanden im Docker-Testdienst. Der Verlauf erschien
+  nach einem vorübergehenden HTTP 503 von selbst. Beim Abgleich blieb die
+  Leseposition erhalten. Eine verspätete Antwort löschte den neu eingegebenen
+  identischen Entwurf nicht.
+- Die Prüfung mit realem Neustart und die Prüfung mit Stopp und Start des
+  Chat-Service bestanden nach der Korrektur nochmals im Prüfprojekt.
+- Der Lernende erklärte, dass der Browser bei HTTP 503 den Verlaufsabruf
+  wiederholt und so fehlende Nachrichten abrufen kann. Er erklärte auch, dass
+  der neue Entwurf selbst bei identischem Text erhalten bleibt.
 
 ## Abgabe
 

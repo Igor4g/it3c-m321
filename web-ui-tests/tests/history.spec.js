@@ -93,7 +93,7 @@ test("zeigt einen Ladefehler und danach den leeren Raum", async ({ page }) => {
     await page.route("**/api/messages?*", async route => {
         attempts += 1;
         if (attempts === 1) {
-            await route.fulfill({ status: 503, json: {} });
+            await route.fulfill({ status: 500, json: {} });
             return;
         }
         await route.fulfill({ json: [] });

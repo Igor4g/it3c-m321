@@ -115,3 +115,53 @@ test("verwirft beim Raumwechsel den alten Wiederverbindungsversuch", async ({ pa
     await page.waitForTimeout(1200);
     expect(roomAAttempts).toBe(1);
 });
+
+// Ein kurzer DB-Ausfall darf weder die Nachlieferung noch die Leseposition verlieren.
+test("lädt den Verlauf nach 503 erneut und behält die Leseposition", async ({ page }) => {
+    const reconnectGate = Promise.withResolvers();
+    const history = [];
+    for (let index = 0; index < 30; index += 1) {
+        history.push({
+            id: randomUUID(), roomId, senderId: "reader-test", senderName: "Test",
+            content: `Frühere Nachricht ${index}`, sentAt: "2026-12-18T08:00:00Z"
+        });
+    }
+    const missed = {
+        ...history[0], id: randomUUID(), content: randomUUID(), sentAt: "2026-12-18T08:01:00Z"
+    };
+    let connectionCount = 0;
+    await page.route("**/api/stream?*", async route => {
+        connectionCount += 1;
+        if (connectionCount === 1) {
+            await route.fulfill({ contentType: "text/event-stream", body: "retry: 250\n: connected\n\n" });
+            return;
+        }
+        await reconnectGate.promise;
+        await route.continue();
+    });
+    let historyAttempts = 0;
+    await page.route("**/api/messages?*", async route => {
+        historyAttempts += 1;
+        if (historyAttempts === 2) {
+            await route.fulfill({ status: 503, json: {} });
+            return;
+        }
+        const messages = historyAttempts === 1 ? history : [...history, missed];
+        await route.fulfill({ json: messages });
+    });
+
+    await join(page);
+    const list = page.locator("#message-list");
+    try {
+        await expect(page.getByText(history[0].content, { exact: true })).toBeVisible();
+        // Der Lesetest beginnt deutlich oberhalb des Listenendes.
+        await list.evaluate(element => { element.scrollTop = 40; });
+        await expect.poll(() => list.evaluate(element => element.scrollTop)).toBe(40);
+    } finally {
+        reconnectGate.resolve();
+    }
+    await expect(page.locator("#history-status")).toContainText("Neuer Versuch");
+    await expect(page.getByText(missed.content, { exact: true })).toHaveCount(1);
+    await expect.poll(() => list.evaluate(element => element.scrollTop)).toBe(40);
+    expect(historyAttempts).toBe(3);
+});
