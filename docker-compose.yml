@@ -11,6 +11,14 @@ services:
     networks:
       - chat-net
 
+  ui-tests:
+    build: ./web-ui-tests
+    profiles: [test]
+    init: true
+    shm_size: 256mb
+    networks:
+      - chat-net
+
   rabbitmq:
     image: rabbitmq:3.13-management
     # Ein stabiler Knotenname erhält die Broker-Daten auch bei Containerneuerstellung.

@@ -128,7 +128,21 @@ Der Browser-Test prüft den genauen Text, das Fehlen eines Bildknotens im Beitra
 und das Ausbleiben eines Dialogs. Auch einen Namen mit HTML-Zeichen und einen
 Text aus 2000 Zeichen ohne Leerzeichen prüfen. Kein horizontales Überlaufen.
 
-**Geprüft und korrigiert** — offen.
+**Geprüft und korrigiert**
+
+- Drei Chromium-Tests in einem Compose-Lauf bestanden. Der Browser zeigte
+  fremden Text mit HTML-Zeichen und den Absendernamen unverändert als Text.
+  Ein Beitrag mit 2000 Zeichen brach in einem 380 Pixel breiten Fenster um.
+  Reihenfolge und Zeitangabe wurden im Browser geprüft.
+- Zwei Fenster mit gleichem Namen ordneten denselben Beitrag je nach
+  Absender-ID als eigenen oder fremden Beitrag ein. Ein dritter Test prüfte
+  den Ladefehler, den erneuten Abruf und die Anzeige eines leeren Raums.
+- Ohne Testprofil listet Compose weiterhin fünf Dienste. Der Playwright-Dienst
+  wird nur für den Testlauf gestartet und veröffentlicht keinen Port.
+- Der Lernende erklärte, dass `textContent` Namen und Nachrichten als Text
+  anzeigt. Er erklärte auch, dass die Absender-ID des Fensters eigene Beiträge
+  selbst bei gleichen Namen erkennbar macht. Eine eigene Browserprüfung wurde
+  noch nicht bestätigt.
 
 ## 4. Live-Empfang und Raumwechsel · S3, S4
 

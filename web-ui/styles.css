@@ -1,0 +1,146 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
+    color: #152630;
+    background: #e9eff2;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 1rem;
+    display: grid;
+    place-items: center;
+}
+
+/* Beide Ansichten bleiben auch in zwei schmalen Fenstern bedienbar. */
+.chat-shell {
+    width: min(100%, 52rem);
+    border: 1px solid #cedae0;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 1rem 2.5rem rgb(26 55 67 / 12%);
+}
+
+.join-view {
+    max-width: 28rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 5vw, 3rem);
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 4vw, 2rem);
+}
+
+#join-form {
+    display: grid;
+    gap: .65rem;
+    margin-top: 1.5rem;
+}
+
+label {
+    font-weight: 650;
+}
+
+input,
+select,
+button {
+    min-height: 2.75rem;
+    border-radius: .55rem;
+    padding: .55rem .8rem;
+    font: inherit;
+}
+
+input,
+select {
+    width: 100%;
+    border: 1px solid #a2b5c0;
+    background: #fff;
+    color: #152630;
+}
+
+button {
+    border: 1px solid transparent;
+    background: #00664f;
+    color: #fff;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+#join-form button {
+    margin-top: .5rem;
+}
+
+.secondary-button {
+    background: #fff;
+    border-color: #a2b5c0;
+    color: #152630;
+}
+
+.room-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .65rem;
+    border-bottom: 1px solid #cedae0;
+    padding: 1rem;
+}
+
+.history-status,
+.retry-button {
+    margin: .8rem 1rem 0;
+}
+
+.history-status:empty {
+    display: none;
+}
+
+.message-list {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    min-height: 14rem;
+    max-height: 60vh;
+    margin: 0;
+    padding: 1rem;
+    overflow: auto;
+    list-style: none;
+}
+
+/* Lange Wörter dürfen weder das Fenster noch eine Sprechblase verbreitern. */
+.message {
+    align-self: flex-start;
+    max-width: min(90%, 35rem);
+    padding: .6rem .8rem;
+    border-radius: .75rem;
+    background: #edf2f5;
+    overflow-wrap: anywhere;
+}
+
+.message--own {
+    align-self: flex-end;
+    background: #d9f1e9;
+}
+
+.message-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .65rem;
+    color: #405763;
+    font-size: .8rem;
+}
+
+.message-content {
+    margin: .25rem 0 0;
+    white-space: pre-wrap;
+}
