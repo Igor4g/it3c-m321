@@ -103,6 +103,15 @@ button:disabled {
     padding: 1rem;
 }
 
+.connection-status {
+    color: #405763;
+    font-size: .9rem;
+}
+
+.connection-status[data-connected="true"] {
+    color: #00664f;
+}
+
 .history-status,
 .retry-button {
     margin: .8rem 1rem 0;

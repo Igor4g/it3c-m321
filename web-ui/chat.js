@@ -4,6 +4,7 @@ const displayName = document.querySelector("#display-name");
 const roomSelection = document.querySelector("#join-room");
 const roomView = document.querySelector("#room-view");
 const roomTitle = document.querySelector("#room-title");
+const connectionStatus = document.querySelector("#connection-status");
 const leaveRoomButton = document.querySelector("#leave-room");
 const historyStatus = document.querySelector("#history-status");
 const retryHistoryButton = document.querySelector("#retry-history");
@@ -40,7 +41,8 @@ function enterRoom(event) {
         name: selectedRoom.textContent,
         messages: new Map(),
         historyRequest: null,
-        stream: null
+        stream: null,
+        retryTimer: null
     };
     roomTitle.textContent = currentRoom.name;
     joinView.hidden = true;
@@ -49,6 +51,7 @@ function enterRoom(event) {
     sendError.textContent = "";
     updateSendButton();
     leaveRoomButton.focus();
+    setConnectionStatus("Verbindung wird aufgebaut …", false);
     openStream(currentRoom);
 }
 
@@ -116,6 +119,7 @@ function clearNameError() {
 function leaveRoom() {
     const room = currentRoom;
     currentRoom = null;
+    clearTimeout(room.retryTimer);
     room.stream.close();
     if (room.historyRequest) {
         room.historyRequest.abort();
@@ -128,23 +132,36 @@ function leaveRoom() {
     roomSelection.focus();
 }
 
+/** Zeigt an, ob die aktuell gewählte Raumverbindung offen ist. */
+function setConnectionStatus(text, connected) {
+    connectionStatus.textContent = text;
+    connectionStatus.dataset.connected = String(connected);
+}
+
 /** Der Live-Empfang beginnt vor dem Verlauf, damit beim Einstieg keine Lücke entsteht. */
 function openStream(room) {
-    historyStatus.textContent = "Verbindung wird aufgebaut …";
     const roomId = encodeURIComponent(room.id);
     const stream = new EventSource(`/api/stream?roomId=${roomId}`);
     room.stream = stream;
 
     // Auch nach dem Wechsel zurück in denselben Raum zählt nur die aktuelle Auswahl.
     stream.addEventListener("open", () => {
-        if (currentRoom === room) {
+        if (currentRoom === room && room.stream === stream) {
+            setConnectionStatus("Verbunden", true);
             loadHistory(room);
+        }
+    });
+
+    // EventSource übernimmt die Wiederverbindung selbst, solange sie möglich ist.
+    stream.addEventListener("error", () => {
+        if (currentRoom === room && room.stream === stream) {
+            reconnect(room, stream);
         }
     });
 
     // SSE-Ereignisse und der Verlauf verwenden dieselbe Nachrichten-ID.
     stream.addEventListener("message", event => {
-        if (currentRoom !== room) {
+        if (currentRoom !== room || room.stream !== stream) {
             return;
         }
         const message = JSON.parse(event.data);
@@ -152,6 +169,20 @@ function openStream(room) {
             receiveMessage(room, message);
         }
     });
+}
+
+/** Bei einer endgültig geschlossenen Verbindung übernimmt genau ein neuer Versuch. */
+function reconnect(room, stream) {
+    setConnectionStatus("Verbindung unterbrochen. Neuer Versuch …", false);
+    if (stream.readyState !== EventSource.CLOSED || room.retryTimer !== null) {
+        return;
+    }
+    room.retryTimer = setTimeout(() => {
+        room.retryTimer = null;
+        if (currentRoom === room && room.stream === stream) {
+            openStream(room);
+        }
+    }, 1000);
 }
 
 /** Der Verlaufsabruf darf auch nach einem schnellen Wechsel keine alte Ansicht ändern. */

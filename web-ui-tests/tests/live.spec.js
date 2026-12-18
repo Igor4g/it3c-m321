@@ -81,6 +81,7 @@ test("trennt Räume und ignoriert nach A–B–A die alte Antwort", async ({ pag
     try {
         await leave.click();
         await join(page, roomB, "Raum B");
+        await expect(page.locator("#connection-status")).toHaveText("Verbunden");
         await expect(history).not.toHaveText(/Verbindung|wird geladen/);
         await send(request, roomA, roomAMessage);
         await send(request, roomB, roomBMessage);

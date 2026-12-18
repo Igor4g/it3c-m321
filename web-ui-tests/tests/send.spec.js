@@ -6,6 +6,7 @@ async function join(page, name) {
     await page.goto("/");
     await page.getByLabel("Dein Name").fill(name);
     await page.getByRole("button", { name: "Raum betreten" }).click();
+    await expect(page.locator("#connection-status")).toHaveText("Verbunden");
     const history = page.locator("#history-status");
     await expect(history).not.toHaveText(/Verbindung|wird geladen/);
 }

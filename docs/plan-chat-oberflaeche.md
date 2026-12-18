@@ -239,7 +239,20 @@ Proxy-Antwort und Raumwechsel während der Wartezeit prüfen. Zusätzlich
 wie möglich zwei Nachrichten senden. Statuswechsel, Vollständigkeit und
 automatische Rückkehr ohne Neuladen in beiden Fenstern kontrollieren.
 
-**Geprüft und korrigiert** — offen.
+**Geprüft und korrigiert**
+
+- Elf Chromium-Tests in einem Compose-Lauf bestanden. Nach einer
+  Unterbrechung ergänzten sich Verlauf und Live-Ereignisse ohne Duplikate.
+  Auch die Wiederverbindung nach HTTP 502 ohne bisherige Ereignis-ID sowie
+  der Raumwechsel während der Wartezeit bestanden.
+- Beim echten Compose-Neustart des isolierten Chat-Service zeigten zwei
+  Fenster den Verbindungsverlust. Nach der Rückkehr wurden zwei Nachrichten
+  aus dem zweiten Fenster gesendet. Im ersten Fenster erschienen beide und
+  die vorherige Nachricht jeweils genau einmal.
+- Der Lernende erklärte, dass der native Wiederverbindungsversuch abgewartet
+  wird. Ist `EventSource` endgültig geschlossen, öffnet die Seite nach einer
+  Sekunde einen neuen Stream. Nach dem Öffnen lädt sie den Verlauf erneut und
+  zeigt gleiche Nachrichten-IDs nur einmal an.
 
 ## 7. Testlauf und README · S1–S8
 
